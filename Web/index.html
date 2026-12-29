@@ -42,6 +42,14 @@
             #minimap { top:calc(174px + env(safe-area-inset-top,0px)) !important; bottom:auto!important; right:auto!important; left:8px!important; width:72px!important; height:72px!important; }
             #minimap-canvas { width:100%; height:100%; }
         }
+        #zt-journal { width:min(520px,calc(100% - 24px)); max-height:85dvh; overflow:auto; box-sizing:border-box; color:#e6f5f5; background:#102b3a; border:1px solid #527d88; border-radius:18px; padding:22px; font:16px/1.5 system-ui,sans-serif; }
+        #zt-journal::backdrop { background:rgba(3,15,26,.8); }
+        #zt-journal h2 { padding-right:40px; font-size:24px; margin:0 0 8px; }
+        #zt-journal h3 { font-size:18px; margin:6px 0; }
+        #zt-journal article { padding:14px 0; border-top:1px solid #426676; }
+        #zt-journal a { color:#a3f0dc; text-decoration:underline; }
+        #zt-journal small, .zt-journal-count { color:#b3e6e2; }
+        .zt-journal-close { float:right; min-width:44px; min-height:44px; border-radius:9px; background:#214858; color:#fff; border:1px solid #638b98; font-size:24px; cursor:pointer; }
         @media(prefers-reduced-motion:reduce){ #loading-screen .tadpole-svg { animation:none; } }
     </style>
     <script>
@@ -128,6 +136,8 @@
     <div id="connection-status" data-zt-i18n="connect" role="status" aria-live="polite">Connexion au monde…</div>
 
     <div id="world-phase" role="status" aria-live="polite" hidden></div>
+
+    <dialog id="zt-journal" aria-labelledby="zt-journal-title"></dialog>
 
     <!-- Canvas du jeu -->
     <canvas id="canvas"></canvas>
@@ -261,6 +271,10 @@
                 <button class="menu-item" id="menu-players">
                     <span class="menu-icon">👥</span>
                     <span data-zt-i18n="players">Joueurs en ligne</span>
+                </button>
+                <button class="menu-item" id="menu-journal">
+                    <span class="menu-icon" aria-hidden="true">📖</span>
+                    <span>Field journal</span>
                 </button>
                 <button class="menu-item" id="menu-help">
                     <span class="menu-icon">❓</span>
@@ -681,7 +695,7 @@
 
     <!-- Core scripts: parallel download, guaranteed execution order. -->
     <script defer data-zt-core src="/js/AdaptiveRuntime.js?v=adaptive-2"></script>
-    <script defer data-zt-core src="/js/GlobalClient.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/GlobalClient.js?v=adaptive-3"></script>
     <script defer data-zt-core src="/js/lib/parseUri.js?v=adaptive-2"></script>
     <script defer data-zt-core src="/js/jquery.min.js?v=adaptive-2"></script>
     <script defer data-zt-core src="/js/Model.js?v=adaptive-2"></script>
@@ -698,7 +712,7 @@
     <script defer data-zt-core src="/js/Cookie.js?v=adaptive-2"></script>
     <script defer data-zt-core src="/js/GameSystems.js?v=adaptive-2"></script>
     <script defer data-zt-core src="/js/AdvancedSystems.js?v=adaptive-2"></script>
-    <script defer data-zt-core src="/js/App.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/App.js?v=adaptive-3"></script>
     <script defer data-zt-core src="/js/game.js?v=adaptive-2"></script>
 </body>
 </html>
