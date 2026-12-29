@@ -33,7 +33,9 @@
         let raw={};try{raw=JSON.parse(win.localStorage.getItem('zt-client-prefs')||'{}');}catch{}
         let prefs=normalize(raw,nav.languages||[nav.language],win.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
         let scene=null, loading=null, setupError=false, mounted=false, lastPhase=null;
+        let journal=null,journalLoading=null,journalRetryAt=0,journalLast=0,journalOpen=false;
         const t=k=>labels[prefs.lang][k]||labels.en[k]||k;
+        const journalNames={en:'Field journal',fr:'Carnet d’exploration',es:'Cuaderno de exploración',pt:'Diário de exploração'};
         const apply=()=>{
             const html=doc.documentElement;
             html.lang=prefs.lang;
@@ -41,6 +43,7 @@
             doc.querySelectorAll('[data-zt-i18n]').forEach(el=>{el.textContent=t(el.dataset.ztI18n);});
             doc.querySelectorAll('[data-zt-label]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.ztLabel)));
             if(lastPhase) displayPhase(lastPhase);
+            if(journal)journal.refresh();else {const label=doc.querySelector('#menu-journal span:last-child');if(label)label.textContent=journalNames[prefs.lang];}
         };
         const save=()=>{try{win.localStorage.setItem('zt-client-prefs',JSON.stringify(prefs));}catch{}};
         const displayPhase=phase=>{
@@ -54,6 +57,8 @@
         function mount(){
             if(mounted)return;mounted=true;
             apply();
+            const journalButton=doc.getElementById('menu-journal');
+            if(journalButton){journalButton.querySelector('span:last-child').textContent=journalNames[prefs.lang];journalButton.addEventListener('click',event=>{event.stopPropagation();journalOpen=true;loadJournal(true);});}
             const panel=doc.getElementById('zt-preferences');if(!panel)return;
             for(const key of Object.keys(prefs)){
                 const el=panel.querySelector('[name="'+key+'"]');if(!el)continue;
@@ -64,6 +69,20 @@
                     if(key==='graphics'){setupError=false;if(prefs.graphics==='lite')destroy();else maybeLoad();}
                 });
             }
+        }
+        function loadJournal(explicit=false){
+            if(journal){if(journalOpen){journalOpen=false;journal.open();}return;}
+            if(journalLoading||(!explicit&&Date.now()<journalRetryAt))return;
+            journalLoading=import('/js/FieldJournal.mjs?v=1').then(mod=>{
+                journal=mod.mount(win);
+                if(journalOpen&&journal){journalOpen=false;journal.open();}
+            }).catch(()=>{journalRetryAt=Date.now()+30000;journalOpen=false;if(explicit)win.showToast?.(prefs.lang==='fr'?'Carnet indisponible, réessaie.':'Journal unavailable. Try again.','warning');}).finally(()=>journalLoading=null);
+        }
+        function observe(actor,connected){
+            const now=Date.now();if(now-journalLast<300)return;journalLast=now;
+            if(!win.ZeroBoot?.finished||doc.hidden||doc.getElementById('zt-journal')?.open||!connected||!lastPhase||!actor){journal?.reset();return;}
+            if(!journal){loadJournal();return;}
+            journal.sample(lastPhase.id,actor.x,actor.y);
         }
         function destroy(){if(scene){scene.dispose();scene=null;}}
         function eligible(){
@@ -97,7 +116,7 @@
             }catch{return null;}
         }
         if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
-        return {t,draw,gamepad,displayPhase,chatEnabled:()=>prefs.chat,settings:()=>({...prefs}),maybeLoad,destroy};
+        return {t,draw,gamepad,displayPhase,chatEnabled:()=>prefs.chat,settings:()=>({...prefs}),maybeLoad,destroy,observe};
     }
     return {normalize,language,vector,create};
 });
