@@ -668,6 +668,7 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 	};
 
 	this.messageHandler = function(data) {
+		if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
 		var tadpole = model.tadpoles[data.id];
 		if (tadpole) {
 			tadpole.timeSinceLastServerUpdate = 0;
@@ -685,6 +686,7 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 	}
 
 	this.privateHandler = function(data) {
+		if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
 		appendChatLine('MP de ' + (data.name || 'Joueur'), data.message, data.color, true);
 	}
 
@@ -1563,7 +1565,7 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 	this.connectionClosed = function() {
 		webSocketService.hasConnection = false;
 		var status = document.getElementById('connection-status');
-		if (status) { status.hidden = false; status.textContent = 'Reconnexion au monde…'; }
+		if (status) { status.hidden = false; status.textContent = window.ZeroClient?.t('reconnect') || 'Reconnexion au monde…'; }
 		// Support both old and new UI
 		$('#cant-connect').fadeIn(300);
 		if (window.showDisconnected) {
