@@ -240,7 +240,7 @@
     function hideLoadingScreen() {
         if (window.ZeroBoot) window.ZeroBoot.ready();
         else dom.loadingScreen.classList.add('hidden');
-        import('/js/FirstSwim.mjs?v=1').then(module=>{
+        import('/js/FirstSwim.mjs?v=2').then(module=>{
             if (!window.firstSwim) window.firstSwim=module.mount(window);
         }).catch(()=>console.info('Optional first swim unavailable'));
     }
