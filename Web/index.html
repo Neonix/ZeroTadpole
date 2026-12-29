@@ -14,14 +14,64 @@
     <link rel="icon" href="/favicon.ico">
     <link rel="manifest" href="/manifest.json">
     
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-    
-    <link rel="stylesheet" href="css/game.css">
-    <link rel="stylesheet" href="css/advanced-systems.css">
-    <link rel="stylesheet" href="css/gameui.css">
-    <link rel="stylesheet" href="css/wildrift-controls.css">
+    <!-- Local system fonts: no third-party request on the critical path. -->
+    <style>
+        #loading-screen .loader-progress { animation: none; transition: width .15s ease; }
+        #loading-screen.hidden { transition: opacity .15s, visibility .15s; }
+        #boot-retry { margin-top: 1rem; }
+        #world-phase { position:fixed; top:calc(92px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%); z-index:80; max-width:90vw; text-align:center; padding:5px 12px; background:rgba(10,28,43,.86); color:#8ce6de; border:1px solid #315467; border-radius:18px; font:12px system-ui,sans-serif; pointer-events:none; }
+        #connection-status { position:fixed; top:calc(64px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%); z-index:100; padding:6px 12px; border-radius:20px; background:#142d43; color:#c5e5e5; font:13px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
+        html[data-zt-quality="eco"] #hud, html[data-zt-quality="eco"] .panel, html[data-zt-quality="eco"] .adv-panel { backdrop-filter:none; -webkit-backdrop-filter:none; }
+        @media(prefers-reduced-motion:reduce){ #loading-screen .tadpole-svg { animation:none; } }
+    </style>
+    <script>
+    (function () {
+        const boot = window.ZeroBoot = { total: 19, loaded: 0, failed: false, finished: false };
+        const text = () => document.querySelector('.loader-text');
+        const bar = () => document.querySelector('.loader-progress');
+        boot.progress = function (message, percent) {
+            if (boot.failed || boot.finished) return;
+            if (text()) text().textContent = message;
+            if (bar()) bar().style.width = percent + '%';
+        };
+        boot.fail = function (message) {
+            if (boot.finished) return;
+            boot.failed = true;
+            if (text()) text().textContent = message;
+            const retry = document.getElementById('boot-retry');
+            if (retry) retry.hidden = false;
+        };
+        boot.ready = function () {
+            if (boot.failed || boot.finished) return;
+            boot.progress('Prêt à jouer', 100);
+            boot.finished = true;
+            performance.mark('zt-local-ready');
+            document.getElementById('loading-screen').classList.add('hidden');
+        };
+        document.addEventListener('load', function (evt) {
+            if (evt.target && evt.target.matches && evt.target.matches('script[data-zt-core]')) {
+                boot.loaded++;
+                boot.progress('Chargement du jeu… ' + boot.loaded + '/' + boot.total, Math.round(85 * boot.loaded / boot.total));
+            }
+        }, true);
+        document.addEventListener('error', function (evt) {
+            if (evt.target && evt.target.matches && evt.target.matches('script[data-zt-core],link[data-zt-core]')) boot.fail('Un fichier du jeu est indisponible. Réessaie.');
+        }, true);
+        window.addEventListener('error', function () {
+            if (!boot.finished) boot.fail('Le démarrage a échoué. Réessaie.');
+        });
+        setTimeout(function () {
+            if (!boot.finished && !boot.failed) {
+                if (text()) text().textContent = 'Connexion lente : chargement toujours en cours…';
+                const retry = document.getElementById('boot-retry');
+                if (retry) retry.hidden = false;
+            }
+        }, 12000);
+    })();
+    </script>
+    <link rel="stylesheet" data-zt-core href="/css/game.css?v=adaptive-1">
+    <link rel="stylesheet" data-zt-core href="/css/advanced-systems.css?v=adaptive-1">
+    <link rel="stylesheet" data-zt-core href="/css/wildrift-controls.css?v=adaptive-1">
 </head>
 <body>
     <!-- Écran de chargement -->
@@ -49,9 +99,15 @@
             <div class="loader-bar">
                 <div class="loader-progress"></div>
             </div>
-            <p class="loader-text">Plongée dans l'univers aquatique...</p>
+            <p class="loader-text" role="status" aria-live="polite">Chargement du jeu…</p>
+            <button id="boot-retry" class="btn-primary" hidden onclick="location.reload()">Réessayer</button>
+            <noscript><p>JavaScript est nécessaire pour jouer.</p></noscript>
         </div>
     </div>
+
+    <div id="connection-status" role="status" aria-live="polite">Connexion au monde…</div>
+
+    <div id="world-phase" role="status" aria-live="polite" hidden></div>
 
     <!-- Canvas du jeu -->
     <canvas id="canvas"></canvas>
@@ -588,25 +644,25 @@
         </div>
     </div>
 
-    <!-- Scripts -->
-    <script src="/js/lib/parseUri.js"></script>
-    <script src="/js/jquery.min.js"></script>
-    <script src="/js/Model.js"></script>
-    <script src="/js/Settings.js"></script>
-    <script src="/js/Keys.js"></script>
-    <script src="/js/WebSocketService.js"></script>
-    <script src="/js/Camera.js"></script>
-    <script src="/js/Tadpole.js"></script>
-    <script src="/js/TadpoleTail.js"></script>
-    <script src="/js/TadpolePunch.js"></script>
-    <script src="/js/Message.js"></script>
-    <script src="/js/WaterParticle.js"></script>
-    <script src="/js/Arrow.js"></script>
-    <script src="/js/Cookie.js"></script>
-    <script src="/js/GameSystems.js"></script>
-    <script src="/js/AdvancedSystems.js"></script>
-    <script src="/js/GameUI.js"></script>
-    <script src="/js/App.js"></script>
-    <script src="/js/game.js"></script>
+    <!-- Core scripts: parallel download, guaranteed execution order. -->
+    <script defer data-zt-core src="/js/AdaptiveRuntime.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/lib/parseUri.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/jquery.min.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Model.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Settings.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Keys.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/WebSocketService.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Camera.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Tadpole.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/TadpoleTail.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/TadpolePunch.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Message.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/WaterParticle.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Arrow.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/Cookie.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/GameSystems.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/AdvancedSystems.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/App.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/game.js?v=adaptive-1"></script>
 </body>
 </html>
