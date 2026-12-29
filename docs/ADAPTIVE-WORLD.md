@@ -3,7 +3,7 @@
 ## Démarrage et performance
 
 - Le code existant est conservé. Les scripts essentiels sont téléchargés en parallèle et exécutés dans l'ordre, sans police externe. Le compteur suit les chargements réels. L'écran disparaît après l'initialisation et la première boucle, sans délai artificiel.
-- Les systèmes avancés existants restent essentiels. La seconde interface GameUI, redondante, et sa feuille de style démarrent après la première image; les dernières synchronisations utiles sont rejouées.
+- Les systèmes avancés existants restent essentiels. La seconde interface GameUI, redondante, est conservée dans les sources mais n’est plus chargée par défaut, afin d’éviter des menus superposés. Le rendu Three.js optionnel démarre après l’affichage initial. Voir GLOBAL-CLIENT.md.
 - Le client garde la simulation historique à 30 Hz. Trois budgets visuels, 35/85/150 particules, ajustent affichage et fréquence des actualisations UI selon appareil et coût mesuré. La qualité remonte lentement pour éviter l'oscillation.
 - Les indications réseau disponibles dans le navigateur ajustent uniquement les messages de mouvement; une file WebSocket saturée n'accumule pas de nouvelles positions. Les commandes de jeu ne sont pas filtrées. Timeout et reconnexion existante.
 - Le serveur HTTP propose gzip si accepté, ETags et cache de courte durée pour les ressources. Aucun CDN ou service payant obligatoire.
