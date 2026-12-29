@@ -141,6 +141,7 @@ var App = function(aSettings, aCanvas) {
 
 		updateCollectibles();
 		updateQuestUI();
+		window.firstSwim?.update(model.userTadpole,journalOpen||window.inputState.isDead);
 		window.ZeroClient?.observe(model.userTadpole,webSocketService.hasConnection&&!window.inputState.isDead);
 
 		// NPC Ovule interaction
@@ -157,7 +158,7 @@ var App = function(aSettings, aCanvas) {
 				model.npcCooldownUntil = 0;
 			}
 			
-			if (npcDistance < 20 && now > model.npcCooldownUntil) {
+			if (!window.firstSwim?.active && npcDistance < 20 && now > model.npcCooldownUntil) {
 				model.npcCooldownUntil = now + 10000; // 10 second cooldown
 				if (window.openNpcDialog) {
 					window.openNpcDialog();
@@ -179,6 +180,7 @@ var App = function(aSettings, aCanvas) {
 		}
 
 		drawCollectibles();
+		if(!window.inputState.isDead)window.firstSwim?.draw(context,model.userTadpole);
 		
 		// Draw GameSystems (mobs, projectiles, loot)
 		if (window.GameSystems && window.GameSystems.combat) {
