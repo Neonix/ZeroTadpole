@@ -57,7 +57,8 @@
             worldPhase: () => phase,
             receiveWorldPhase(data) {
                 if (!data || typeof data.name !== 'string' || !Number.isFinite(data.hue) || data.hue < 0 || data.hue > 360) return;
-                phase = { hue: data.hue, name: data.name.slice(0, 80), activity: String(data.activity || '').slice(0, 60), endsAt: data.endsAt };
+                phase = { id: data.id, hue: data.hue, name: data.name.slice(0, 80), activity: String(data.activity || '').slice(0, 60), endsAt: data.endsAt };
+                if (typeof window !== 'undefined' && window.ZeroClient) { window.ZeroClient.displayPhase(phase); return; }
                 const element = doc && doc.getElementById('world-phase');
                 if (element) {
                     element.textContent = phase.name + (phase.activity ? ' · ' + phase.activity : '');
@@ -70,9 +71,9 @@
                 if (!doc || optional) return optional;
                 optional = new Promise((resolve, reject) => {
                     const css = doc.createElement('link');
-                    css.rel = 'stylesheet'; css.href = '/css/gameui.css?v=adaptive-1';
+                    css.rel = 'stylesheet'; css.href = '/css/gameui.css?v=adaptive-2';
                     const script = doc.createElement('script');
-                    script.src = '/js/GameUI.js?v=adaptive-1';
+                    script.src = '/js/GameUI.js?v=adaptive-2';
                     css.onerror = () => console.warn('[ZeroTadpole] Optional UI CSS unavailable');
                     script.onload = () => {
                         // GameUI is a secondary presentation of systems already handled by AdvancedSystems.
