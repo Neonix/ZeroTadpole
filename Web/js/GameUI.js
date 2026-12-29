@@ -29,7 +29,7 @@
         init: function() {
             this.createPanels();
             this.bindEvents();
-            this.setupMessageHandlers();
+            // WebSocketService dispatches independently so optional UI cannot block gameplay.
             console.log('[GameUI] Initialized, mobile:', this.isMobile);
         },
 
