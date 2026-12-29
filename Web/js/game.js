@@ -240,6 +240,9 @@
     function hideLoadingScreen() {
         if (window.ZeroBoot) window.ZeroBoot.ready();
         else dom.loadingScreen.classList.add('hidden');
+        import('/js/FirstSwim.mjs?v=1').then(module=>{
+            if (!window.firstSwim) window.firstSwim=module.mount(window);
+        }).catch(()=>console.info('Optional first swim unavailable'));
     }
 
     // ============================================
@@ -380,10 +383,7 @@
             updateUnlockPreviewCanvas(savedColor);
         }
         
-        // Show intro panel for new users (only asks for name)
-        if (!hasSeen && !savedName) {
-            setTimeout(() => openPanel(dom.introPanel), CONFIG.loadingDuration + 500);
-        }
+        // Naming stays available from the profile. Start swimming immediately.
         
         // Check if we need to show color unlock (after 3 quests and not chosen yet)
         if (questsCompleted >= 3 && !hasChosenColor && savedName) {
