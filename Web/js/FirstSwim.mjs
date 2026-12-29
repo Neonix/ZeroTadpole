@@ -1,3 +1,4 @@
+import {nursery,words} from './Reef.mjs?v=1';
 // Cosmetic encounter. Never sends actions or changes combat, rewards or score.
 const key='zt-first-swim-v1';
 const copy={
@@ -26,7 +27,8 @@ export function voyage(saved){
  };
 }
 export function mount(win){
- const doc=win.document;
+ const doc=win.document,garden=nursery(win);
+ let grown=false;
  let saved;try{saved=win.localStorage.getItem(key);}catch{}
  const trip=voyage(saved),card=doc.createElement('section'),menu=doc.createElement('section');
  card.id='first-swim';card.setAttribute('aria-live','polite');
@@ -37,24 +39,40 @@ export function mount(win){
  const labels=()=>copy[lang]||copy.en;
  function button(parent,label,fn,type){
   const b=doc.createElement('button');b.type='button';b.textContent=label;
-  if(type){b.dataset.wake=type;b.setAttribute('aria-pressed',String(type===trip.mode));}
+  if(type){b.dataset.wake=type;if(type!=='reef'&&type!=='plant')b.setAttribute('aria-pressed',String(type===trip.mode));}
   b.onclick=e=>{e.stopPropagation();fn();b.blur();};parent.append(b);
  }
  function pick(value,fromMenu=false){
-  trip.pick(value);trail=[];detail=!fromMenu&&value!=='off';burst=performance.now();
+  garden.stop();trip.pick(value);trail=[];detail=!fromMenu&&value!=='off';burst=performance.now();
   try{if(value==='swim')win.localStorage.removeItem(key);else win.localStorage.setItem(key,value);}catch{}
   render();
  }
  function render(){
   const t=labels(),mode=trip.mode;
-  const active=mode==='swim'||mode==='choose'||detail;
+  const r=words[lang]||words.en;
+  const active=mode==='swim'||mode==='choose'||detail||garden.active;
   doc.documentElement.classList.toggle('zt-swimming',active);
   card.hidden=!active;card.replaceChildren();menu.replaceChildren();
   const heading=doc.createElement('h3');heading.textContent=t[8];menu.append(heading);
   for(const [type,i] of [['lagoon',4],['amber',5],['off',9],['swim',10]])button(menu,t[i],()=>pick(type,true),type);
+  function begin(){
+   detail=false;grown=false;garden.start();
+   doc.querySelector('#menu-panel:not(.hidden) .panel-close')?.click();
+   render();
+  }
+  if(mode!=='swim'&&mode!=='choose')button(menu,garden.reef?r[6]:r[0],begin,'reef');
   shown=trip.lights;
   if(!active)return;
   const line=doc.createElement('strong');card.append(line);
+  if(garden.active){
+   line.textContent=(grown?r[5]:r[garden.prompt])+(garden.reef?' · '+garden.reef.stage+'/3':'');
+   if(!garden.reef)button(card,r[1],()=>{garden.plant(win.app?.model?.userTadpole,mode);render();},'plant');
+   else {
+    const status=doc.createElement('span');status.textContent=r[garden.saved?9:10];card.append(status);
+   }
+   button(card,r[garden.reef?7:2],()=>{garden.stop();render();});
+   return;
+  }
   if(mode==='swim'){
    line.textContent=t[0]+' · '+shown+'/3';
    const hint=doc.createElement('span');hint.textContent=win.matchMedia('(pointer:coarse)').matches?t[1]:t[2];card.append(hint);
@@ -62,7 +80,7 @@ export function mount(win){
    line.textContent=t[3];
    button(card,t[4],()=>pick('lagoon'),'lagoon');button(card,t[5],()=>pick('amber'),'amber');
   }else{
-   line.textContent=t[7];button(card,t[11],()=>{detail=false;render();});return;
+   line.textContent=t[7];button(card,t[11],()=>{detail=false;render();});button(card,garden.reef?r[6]:r[0],begin,'reef');return;
   }
   button(card,t[6],()=>pick('off'));
  }
@@ -70,8 +88,10 @@ export function mount(win){
  refresh();
  new win.MutationObserver(()=>{if(lang!==doc.documentElement.lang)refresh();}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
  function update(p,paused){
-  if(paused||doc.hidden){trip.pause();trail=[];return;}
+  if(paused||doc.hidden){trip.pause();garden.pause();trail=[];return;}
   trip.move(p.x,p.y);
+  const change=garden.step(p);
+  if(change){grown=change==='grown';render();}
   if(shown!==trip.lights){burst=performance.now();render();}
   if(trip.mode==='off')return;
   const last=trail[trail.length-1];
@@ -82,6 +102,7 @@ export function mount(win){
   }
  }
  function draw(ctx,p){
+  garden.draw(ctx,p,performance.now(),doc.documentElement.dataset.ztMotion==='true');
   if(trip.mode==='off')return;
   const now=performance.now(),still=doc.documentElement.dataset.ztMotion==='true';
   const color=trip.mode==='amber'?'#ffbf58':'#5df7ee';
