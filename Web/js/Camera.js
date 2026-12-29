@@ -13,14 +13,17 @@ var Camera = function(aCanvas, aContext, x, y) {
 	
 	var backgroundColor = Math.random()*360;
 	
-	this.setupContext = function() {
+	this.setupContext = function(immersive) {
 		var translateX = canvas.width / 2 - camera.x * camera.zoom;
 		var translateY = canvas.height / 2 - camera.y * camera.zoom;
 		
 		// Reset transform matrix
 		context.setTransform(1,0,0,1,0,0);
-		context.fillStyle = 'hsl('+backgroundColor+',50%,10%)';
-		context.fillRect(0,0,canvas.width, canvas.height);
+		if (immersive) context.clearRect(0,0,canvas.width,canvas.height);
+		else {
+			context.fillStyle = 'hsl('+backgroundColor+',50%,10%)';
+			context.fillRect(0,0,canvas.width,canvas.height);
+		}
 		
 		context.translate(translateX, translateY);
 		context.scale(camera.zoom, camera.zoom);
