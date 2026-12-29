@@ -774,6 +774,7 @@
     // ============================================
     
     function toggleChat() {
+        if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
         state.chatOpen = !state.chatOpen;
         dom.chatInputArea.classList.toggle('hidden', !state.chatOpen);
         dom.chatBadge.classList.add('hidden');
@@ -789,6 +790,7 @@
     }
 
     function sendChatMessage() {
+        if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
         const message = dom.chatInput.value.trim();
         if (!message) return;
         
@@ -879,6 +881,7 @@
     }
 
     function sendPrivateMessage() {
+        if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
         const message = dom.privateInput.value.trim();
         if (!message || !selectedPlayerId) return;
         
@@ -1931,12 +1934,11 @@ function triggerBoost() {
         if (firstFrame && state.app) {
             firstFrame = false;
             hideLoadingScreen();
-            // Secondary interface after the playable first frame, not before.
-            const loadUI = () => adaptive && adaptive.loadOptionalUI()?.catch(() => {
-                console.warn('[ZeroTadpole] Secondary interface unavailable; core systems remain active');
-            });
-            if ('requestIdleCallback' in window) requestIdleCallback(loadUI, { timeout: 1500 });
-            else setTimeout(loadUI, 0);
+            // The advanced systems UI is the canonical interface. Do not load the
+            // duplicate GameUI toolbar/minimap, which overlaps the mobile controls.
+            const enhance = () => window.ZeroClient?.maybeLoad();
+            if ('requestIdleCallback' in window) requestIdleCallback(enhance, { timeout: 1500 });
+            else setTimeout(enhance, 0);
         }
     }
     
