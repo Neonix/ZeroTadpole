@@ -69,7 +69,7 @@ var App = function(aSettings, aCanvas) {
 		if(!window.inputState.isDead && webSocketService.hasConnection && model.userTadpole) {
 			var tNow = (window.performance && performance.now) ? performance.now() : Date.now();
 			var isMoving = (model.userTadpole.targetMomentum > 0.01 || model.userTadpole.momentum > 0.01);
-			var sendInterval = isMoving ? 50 : 200; // 20/s when moving, 5/s when idle
+			var sendInterval = window.ZeroAdaptive ? window.ZeroAdaptive.movementInterval(isMoving) : (isMoving ? 50 : 200); // 20/s when moving, 5/s when idle
 			var shouldSend = false;
 
 			// Send when we have enough accumulated change
@@ -78,15 +78,16 @@ var App = function(aSettings, aCanvas) {
 			}
 
 			// Keep-alive while moving so other clients stay smooth even when change is small
-			if (!shouldSend && isMoving && (tNow - app._lastNetKeepAliveAt) >= 120) {
+			if (!shouldSend && isMoving && (tNow - app._lastNetKeepAliveAt) >= (window.ZeroAdaptive ? window.ZeroAdaptive.keepAliveInterval() : 120)) {
 				shouldSend = true;
 			}
 
 			if (shouldSend) {
-				model.userTadpole.changed = 0;
-				webSocketService.sendUpdate(model.userTadpole);
-				app._lastNetSendAt = tNow;
-				app._lastNetKeepAliveAt = tNow;
+				if (webSocketService.sendUpdate(model.userTadpole) !== false) {
+					model.userTadpole.changed = 0;
+					app._lastNetSendAt = tNow;
+					app._lastNetKeepAliveAt = tNow;
+				}
 			}
 		}
 		
@@ -222,10 +223,21 @@ var App = function(aSettings, aCanvas) {
 	};
 
 	var connectSocket = function() {
-		webSocket = new WebSocket(model.settings.socketServer);
-		webSocket.onopen = app.onSocketOpen;
-		webSocket.onclose = app.onSocketClose;
-		webSocket.onmessage = app.onSocketMessage;
+		var socket = new WebSocket(model.settings.socketServer);
+		webSocket = socket;
+		var timer = setTimeout(function() {
+			if (socket.readyState < WebSocket.CLOSING && !webSocketService.hasConnection) socket.close();
+		}, 12000);
+		socket.onopen = app.onSocketOpen;
+		socket.onclose = function(e) {
+			clearTimeout(timer);
+			if (socket === webSocket) app.onSocketClose(e);
+		};
+		socket.onmessage = function(e) {
+			if (socket !== webSocket) return;
+			app.onSocketMessage(e);
+			if (webSocketService.hasConnection) clearTimeout(timer);
+		};
 		if (!webSocketService) {
 			webSocketService = new WebSocketService(model, webSocket, connectSocket);
 		} else {
@@ -457,6 +469,13 @@ var App = function(aSettings, aCanvas) {
 		if (model.camera) {
 			model.camera.updateBounds(canvas.width, canvas.height);
 		}
+	};
+
+	// Visual particles only: no entity, collision, score or simulation change.
+	app.setParticleBudget = function(count) {
+		count = Math.max(0, Math.min(150, Math.floor(count)));
+		while (model.waterParticles.length < count) model.waterParticles.push(new WaterParticle());
+		if (model.waterParticles.length > count) model.waterParticles.length = count;
 	};
 
 	// Expose model for external access
@@ -817,9 +836,7 @@ var App = function(aSettings, aCanvas) {
 		model.gems = parseInt(localStorage.getItem('tadpole_gems') || '0', 10);
 		
 		model.waterParticles = [];
-		for(var i = 0; i < 150; i++) {
-			model.waterParticles.push(new WaterParticle());
-		}
+		app.setParticleBudget(window.ZeroAdaptive ? window.ZeroAdaptive.profile().particles : 150);
 		
 		model.camera = new Camera(canvas, context, model.userTadpole.x, model.userTadpole.y);
 		
