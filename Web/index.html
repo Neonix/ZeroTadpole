@@ -51,6 +51,20 @@
         #zt-journal small, .zt-journal-count { color:#b3e6e2; }
         .zt-journal-close { float:right; min-width:44px; min-height:44px; border-radius:9px; background:#214858; color:#fff; border:1px solid #638b98; font-size:24px; cursor:pointer; }
         @media(prefers-reduced-motion:reduce){ #loading-screen .tadpole-svg { animation:none; } }
+        .zt-swimming #toast-container {top:calc(212px + env(safe-area-inset-top,0px))!important;width:min(390px,calc(100vw - 130px))!important;max-height:100px;overflow:hidden}
+        .zt-swimming #connection-status {top:calc(174px + env(safe-area-inset-top,0px))}
+        #hud #menu-btn svg,#hud #fullscreen-btn .expand-icon {display:block;stroke:#d4f9ff;flex-shrink:0}
+        .zt-swimming #quest-tracker,.zt-swimming #world-phase,.zt-swimming #boost-bar {visibility:hidden}
+        #first-swim {position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(390px,94vw);box-sizing:border-box;padding:9px;border-radius:16px;background:#0a2434f5;color:#efffff;border:1px solid #49747e;text-align:center;pointer-events:auto;font:14px/1.35 system-ui;z-index:45}
+        #first-swim strong {display:block}
+        #first-swim span {color:#a7e3df;margin-right:8px}
+        #first-swim button,#wake-settings button {padding:6px 10px;margin:4px 2px 0;border-radius:10px;border:1px solid #477380;min-height:40px;color:#fff;background:#153c4a;font:14px system-ui;cursor:pointer}
+        [data-wake=lagoon],[data-wake=amber]{font-weight:bold!important;color:#082334!important;background:#5df7ee!important}
+        [data-wake=amber]{background:#ffbf58!important}
+        #wake-settings button[aria-pressed=true]{outline:2px solid white}
+        #wake-settings{padding:12px 0}
+        #hud .hud-btn svg {width:22px;height:22px;color:#d4f9ff}
+        html:has(.panel:not(.hidden),.adv-panel:not(.hidden),.game-panel:not(.hidden)) #first-swim {visibility:hidden}
     </style>
     <script>
     (function () {
@@ -712,7 +726,7 @@
     <script defer data-zt-core src="/js/Cookie.js?v=adaptive-2"></script>
     <script defer data-zt-core src="/js/GameSystems.js?v=adaptive-2"></script>
     <script defer data-zt-core src="/js/AdvancedSystems.js?v=adaptive-2"></script>
-    <script defer data-zt-core src="/js/App.js?v=adaptive-3"></script>
-    <script defer data-zt-core src="/js/game.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/App.js?v=adaptive-4"></script>
+    <script defer data-zt-core src="/js/game.js?v=adaptive-4"></script>
 </body>
 </html>
