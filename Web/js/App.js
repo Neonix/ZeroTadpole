@@ -33,6 +33,7 @@ var App = function(aSettings, aCanvas) {
 	var gemsEl = document.getElementById('gems-value');
 	var bonusEl = document.getElementById('bonus-status');
 	
+	var padWasActive = false;
 	app.update = function() {
 	  if (messageQuota < 5 && model.userTadpole.age % 50 == 0) { messageQuota++; }
 	  var now = Date.now();
@@ -51,9 +52,20 @@ var App = function(aSettings, aCanvas) {
 			model.userTadpole.targetMomentum = model.userTadpole.maxMomentum;
 	  }
 
+		// Gamepad movement is optional and never overrides active keyboard/touch input.
+		var pad = (!keyNav.x && !keyNav.y && !window.inputState.isMoving && !window.inputState.useJoystick) ? window.ZeroClient?.gamepad() : null;
+		if (pad && !window.inputState.isDead) {
+			model.userTadpole.targetMomentum = model.userTadpole.maxMomentum * pad.magnitude;
+			padWasActive = true;
+		} else if (padWasActive) {
+			if (!keyNav.x && !keyNav.y && !window.inputState.isMoving && !window.inputState.useJoystick) model.userTadpole.targetMomentum = 0;
+			padWasActive = false;
+		}
 		// Update usertadpole
 		if (!window.inputState.isDead) {
-			if(keyNav.x != 0 || keyNav.y != 0) {
+			if(pad) {
+				model.userTadpole.userUpdate(model.tadpoles,model.userTadpole.x+pad.x,model.userTadpole.y+pad.y);
+			} else if(keyNav.x != 0 || keyNav.y != 0) {
 				model.userTadpole.userUpdate(model.tadpoles, model.userTadpole.x + keyNav.x,model.userTadpole.y + keyNav.y);
 			}
 			else {
@@ -153,7 +165,9 @@ var App = function(aSettings, aCanvas) {
 	
 	
 	app.draw = function() {
-		model.camera.setupContext();
+		// Original game entities remain visible and interactive over the optional 3D backdrop.
+		var immersive = window.ZeroClient?.draw(model,canvas) === true;
+		model.camera.setupContext(immersive);
 		
 		// Draw waterParticles
 		for(i in model.waterParticles) {
@@ -337,7 +351,7 @@ var App = function(aSettings, aCanvas) {
 		}
 		// Don't handle keys if typing in input
 		var targetTag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
-		if (targetTag === 'input' || targetTag === 'textarea') {
+		if (targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select' || targetTag === 'button') {
 			return;
 		}
 		
