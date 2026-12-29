@@ -13,7 +13,7 @@
     const CONFIG = {
         debug: false,
         frameRate: 30,
-        loadingDuration: 2000,
+        loadingDuration: 0,
         toastDuration: 2500,
         chatMaxMessages: 20,
         chatFadeDelay: 8000,
@@ -238,9 +238,8 @@
     // ============================================
     
     function hideLoadingScreen() {
-        setTimeout(() => {
-            dom.loadingScreen.classList.add('hidden');
-        }, CONFIG.loadingDuration);
+        if (window.ZeroBoot) window.ZeroBoot.ready();
+        else dom.loadingScreen.classList.add('hidden');
     }
 
     // ============================================
@@ -1910,19 +1909,35 @@ function triggerBoost() {
     // Game Loop Integration
     // ============================================
     
+    let firstFrame = true;
     function gameLoop() {
+        const now = performance.now();
+        const adaptive = window.ZeroAdaptive;
         if (state.app) {
+            if (adaptive && adaptive.consumeChange()) state.app.setParticleBudget(adaptive.profile().particles);
+            // The original 30 Hz simulation and game-system updates are never reduced.
             state.app.update();
-            state.app.draw();
-            
-            // Update GameSystems
+            if (!adaptive || adaptive.shouldDraw(now)) state.app.draw();
             if (window.GameSystems && state.app.model) {
                 window.GameSystems.update(state.app.model, 1000 / CONFIG.frameRate);
             }
         }
-        updateBoostBar();
-        updateQuestUI();
-        updateGameSystemsUI();
+        if (!adaptive || adaptive.shouldUpdateUI(now)) {
+            updateBoostBar();
+            updateQuestUI();
+            updateGameSystemsUI();
+        }
+        if (adaptive) adaptive.sample(performance.now() - now);
+        if (firstFrame && state.app) {
+            firstFrame = false;
+            hideLoadingScreen();
+            // Secondary interface after the playable first frame, not before.
+            const loadUI = () => adaptive && adaptive.loadOptionalUI()?.catch(() => {
+                console.warn('[ZeroTadpole] Secondary interface unavailable; core systems remain active');
+            });
+            if ('requestIdleCallback' in window) requestIdleCallback(loadUI, { timeout: 1500 });
+            else setTimeout(loadUI, 0);
+        }
     }
     
     // ============================================
@@ -2465,7 +2480,8 @@ function triggerBoost() {
         document.addEventListener('keydown', state.app.keydown, false);
         document.addEventListener('keyup', state.app.keyup, false);
         
-        // Game loop
+        // Start immediately; fixed simulation frequency, adaptive presentation.
+        gameLoop();
         setInterval(gameLoop, 1000 / CONFIG.frameRate);
     }
 
@@ -2474,6 +2490,7 @@ function triggerBoost() {
     // ============================================
     
     function init() {
+        if (window.ZeroBoot?.failed) return;
         // Detect device type
         state.isMobile = isMobileDevice();
         state.isTouch = 'ontouchstart' in window;
@@ -2495,25 +2512,26 @@ function triggerBoost() {
         
         if (!hasCanvas || !hasWebSocket) {
             dom.unsupportedBrowser.classList.remove('hidden');
+            dom.loadingScreen.classList.add('hidden');
             return;
         }
         
         // Initialize
         setupEventListeners();
         initProfile();
-        hideLoadingScreen();
+        window.ZeroBoot?.progress('Initialisation du monde…', 90);
         
         // Initialize app when Settings is ready
         if (typeof Settings !== 'undefined') {
-            initApp();
+            try { initApp(); }
+            catch (error) {
+                console.error('[ZeroTadpole] Startup failed', error);
+                window.ZeroBoot?.fail('Erreur au démarrage du jeu. Réessaie.');
+                return;
+            }
         } else {
-            // Wait for Settings to load
-            const checkSettings = setInterval(() => {
-                if (typeof Settings !== 'undefined') {
-                    clearInterval(checkSettings);
-                    initApp();
-                }
-            }, 100);
+            window.ZeroBoot?.fail('Configuration du jeu indisponible. Réessaie.');
+            return;
         }
         
         // Initialize mobile controls
