@@ -1,0 +1,5 @@
+node_modules/
+Web/vendor/immersion.bundle.mjs
+Web/vendor/three-LICENSE.txt
+.env
+*.log

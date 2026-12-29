@@ -53,10 +53,63 @@ $web->onMessage = static function ($connection, $request) use ($webRoot) {
         return;
     }
 
-    $connection->send((new Response())->withFile($fullPath));
+    // Same-origin static assets. Gzip reduces cold-start downloads; keep HTML revalidatable.
+    clearstatcache(true, $fullPath);
+    $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+    $types = [
+        'js' => 'application/javascript; charset=utf-8',
+        'mjs' => 'application/javascript; charset=utf-8',
+        'css' => 'text/css; charset=utf-8',
+        'html' => 'text/html; charset=utf-8',
+        'json' => 'application/json; charset=utf-8',
+        'svg' => 'image/svg+xml; charset=utf-8',
+    ];
+    $size = filesize($fullPath);
+    if (isset($types[$ext]) && $size !== false && $size <= 2 * 1024 * 1024) {
+        $body = file_get_contents($fullPath);
+        if ($body === false) {
+            $connection->send(new Response(503, ['Cache-Control' => 'no-store'], 'Asset unavailable'));
+            return;
+        }
+        $etag = 'W/"' . hash('sha256', $body) . '"';
+        $headers = [
+            'Content-Type' => $types[$ext],
+            'Cache-Control' => $ext === 'html' || $ext === 'json' ? 'no-cache' : 'public, max-age=3600, must-revalidate',
+            'ETag' => $etag,
+            'Vary' => 'Accept-Encoding',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+        $validators = array_map('trim', explode(',', (string)$request->header('if-none-match')));
+        if (in_array($etag, $validators, true) || in_array('*', $validators, true)) {
+            $connection->send(new Response(304, $headers, ''));
+            return;
+        }
+        $gzip = false;
+        foreach (explode(',', strtolower((string)$request->header('accept-encoding'))) as $coding) {
+            $parts = array_map('trim', explode(';', $coding));
+            if ($parts[0] !== 'gzip') continue;
+            $gzip = true;
+            foreach (array_slice($parts, 1) as $param) {
+                if (preg_match('/^q\s*=\s*([0-9.]+)$/', $param, $match) && (float)$match[1] <= 0) $gzip = false;
+            }
+            break;
+        }
+        if ($gzip && $size >= 1024 && function_exists('gzencode')) {
+            $compressed = gzencode($body, 5);
+            if ($compressed !== false && strlen($compressed) < strlen($body)) {
+                $body = $compressed;
+                $headers['Content-Encoding'] = 'gzip';
+            }
+        }
+        $connection->send(new Response(200, $headers, $body));
+        return;
+    }
+
+    $connection->send((new Response(200, ['Cache-Control' => 'public, max-age=3600, must-revalidate', 'X-Content-Type-Options' => 'nosniff']))->withFile($fullPath));
 };
 
 // 如果不是在根目录启动，则运行runAll方法
 if (!defined('GLOBAL_START')) {
     Worker::runAll();
 }
+

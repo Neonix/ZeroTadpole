@@ -108,7 +108,7 @@ var Tadpole = function() {
 		}
 
 		tadpole.tail.update();
-		tadpole.punch.update();
+		tadpole.punch?.update();
 
 	};
 	
@@ -206,7 +206,7 @@ var Tadpole = function() {
 			context.shadowBlur = 0;
 			context.shadowColor   = '';
 
-		tadpole.punch.draw(context);
+		tadpole.punch?.draw(context);
 		if (tadpole.isNpc) {
 			context.beginPath();
 			context.strokeStyle = 'rgba(140, 230, 222,' + opacity + ')';

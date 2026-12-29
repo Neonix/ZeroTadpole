@@ -1,0 +1,9 @@
+services:
+  game:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${ZT_BIND:-127.0.0.1}:8080:8080"
+      - "${ZT_BIND:-127.0.0.1}:8282:8282"
+    stop_grace_period: 20s

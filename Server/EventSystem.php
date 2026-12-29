@@ -5,6 +5,8 @@
  */
 namespace Server;
 
+require_once __DIR__ . '/WorldDirector.php';
+
 class EventSystem
 {
     private $worldServer;
@@ -12,6 +14,8 @@ class EventSystem
     private $activeEvents = [];
     private $worldBosses = [];
     private $lastEventCheck = 0;
+    private $lastDirectorCheck = 0;
+    private $lastDirectorKey = '';
     
     // Configuration des récompenses journalières (7 jours)
     private $dailyRewards = [
@@ -512,6 +516,17 @@ public function claimDailyReward($playerId)
     {
         $now = time();
         
+        // Ambient phase changes are cheap, shared and reproducible after a restart.
+        if ($now - $this->lastDirectorCheck >= 30) {
+            $this->lastDirectorCheck = $now;
+            $phase = WorldDirector::state($now, (int)$this->worldServer->playerCount);
+            $key = $phase['sequence'] . ':' . $phase['activity'];
+            if ($key !== $this->lastDirectorKey) {
+                $this->lastDirectorKey = $key;
+                $this->worldServer->pushBroadcast($phase);
+            }
+        }
+
         // Vérifier les événements expirés
         foreach ($this->activeEvents as $type => $event) {
             if ($now >= $event['endTime']) {
@@ -523,7 +538,7 @@ public function claimDailyReward($playerId)
         if ($now - $this->lastEventCheck >= 300) {
             $this->lastEventCheck = $now;
             
-            if (mt_rand(1, 100) <= 10 && count($this->activeEvents) < 2) {
+            if ($this->worldServer->playerCount > 0 && mt_rand(1, 100) <= 10 && count($this->activeEvents) < 2) {
                 $types = array_keys($this->eventTypes);
                 $randomType = $types[array_rand($types)];
                 
@@ -533,7 +548,7 @@ public function claimDailyReward($playerId)
             }
             
             // World Boss (5% de chance si aucun actif)
-            if (empty($this->worldBosses) && mt_rand(1, 100) <= 5) {
+            if ($this->worldServer->playerCount > 0 && empty($this->worldBosses) && mt_rand(1, 100) <= 5) {
                 $this->spawnWorldBoss();
             }
         }
@@ -575,6 +590,7 @@ public function claimDailyReward($playerId)
         $player = $this->worldServer->getEntityById($playerId);
         if (!$player) return;
 
+        $this->worldServer->pushToPlayer($player, WorldDirector::state(time(), (int)$this->worldServer->playerCount));
         $loginStatus = $this->checkDailyLogin($playerId);
 
         // Stabiliser / sécuriser le streak + reward (évite warnings)
@@ -644,3 +660,4 @@ public function claimDailyReward($playerId)
         }
     }
 }
+

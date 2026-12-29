@@ -33,6 +33,8 @@ var App = function(aSettings, aCanvas) {
 	var gemsEl = document.getElementById('gems-value');
 	var bonusEl = document.getElementById('bonus-status');
 	
+	var padWasActive = false;
+	var journalDialog = document.getElementById('zt-journal');
 	app.update = function() {
 	  if (messageQuota < 5 && model.userTadpole.age % 50 == 0) { messageQuota++; }
 	  var now = Date.now();
@@ -51,9 +53,22 @@ var App = function(aSettings, aCanvas) {
 			model.userTadpole.targetMomentum = model.userTadpole.maxMomentum;
 	  }
 
+		// Gamepad movement is optional and never overrides active keyboard/touch input.
+		var journalOpen = journalDialog?.open === true;
+		if(journalOpen){keyNav.x=keyNav.y=0;mouse.clicking=false;window.inputState.isMoving=false;window.inputState.useJoystick=false;model.userTadpole.targetMomentum=0;}
+		var pad = (!journalOpen && !keyNav.x && !keyNav.y && !window.inputState.isMoving && !window.inputState.useJoystick) ? window.ZeroClient?.gamepad() : null;
+		if (pad && !window.inputState.isDead) {
+			model.userTadpole.targetMomentum = model.userTadpole.maxMomentum * pad.magnitude;
+			padWasActive = true;
+		} else if (padWasActive) {
+			if (!keyNav.x && !keyNav.y && !window.inputState.isMoving && !window.inputState.useJoystick) model.userTadpole.targetMomentum = 0;
+			padWasActive = false;
+		}
 		// Update usertadpole
-		if (!window.inputState.isDead) {
-			if(keyNav.x != 0 || keyNav.y != 0) {
+		if (!window.inputState.isDead && !journalOpen) {
+			if(pad) {
+				model.userTadpole.userUpdate(model.tadpoles,model.userTadpole.x+pad.x,model.userTadpole.y+pad.y);
+			} else if(keyNav.x != 0 || keyNav.y != 0) {
 				model.userTadpole.userUpdate(model.tadpoles, model.userTadpole.x + keyNav.x,model.userTadpole.y + keyNav.y);
 			}
 			else {
@@ -69,7 +84,7 @@ var App = function(aSettings, aCanvas) {
 		if(!window.inputState.isDead && webSocketService.hasConnection && model.userTadpole) {
 			var tNow = (window.performance && performance.now) ? performance.now() : Date.now();
 			var isMoving = (model.userTadpole.targetMomentum > 0.01 || model.userTadpole.momentum > 0.01);
-			var sendInterval = isMoving ? 50 : 200; // 20/s when moving, 5/s when idle
+			var sendInterval = window.ZeroAdaptive ? window.ZeroAdaptive.movementInterval(isMoving) : (isMoving ? 50 : 200); // 20/s when moving, 5/s when idle
 			var shouldSend = false;
 
 			// Send when we have enough accumulated change
@@ -78,15 +93,16 @@ var App = function(aSettings, aCanvas) {
 			}
 
 			// Keep-alive while moving so other clients stay smooth even when change is small
-			if (!shouldSend && isMoving && (tNow - app._lastNetKeepAliveAt) >= 120) {
+			if (!shouldSend && isMoving && (tNow - app._lastNetKeepAliveAt) >= (window.ZeroAdaptive ? window.ZeroAdaptive.keepAliveInterval() : 120)) {
 				shouldSend = true;
 			}
 
 			if (shouldSend) {
-				model.userTadpole.changed = 0;
-				webSocketService.sendUpdate(model.userTadpole);
-				app._lastNetSendAt = tNow;
-				app._lastNetKeepAliveAt = tNow;
+				if (webSocketService.sendUpdate(model.userTadpole) !== false) {
+					model.userTadpole.changed = 0;
+					app._lastNetSendAt = tNow;
+					app._lastNetKeepAliveAt = tNow;
+				}
 			}
 		}
 		
@@ -125,6 +141,7 @@ var App = function(aSettings, aCanvas) {
 
 		updateCollectibles();
 		updateQuestUI();
+		window.ZeroClient?.observe(model.userTadpole,webSocketService.hasConnection&&!window.inputState.isDead);
 
 		// NPC Ovule interaction
 		var npc = model.tadpoles['npc-guide'];
@@ -152,7 +169,9 @@ var App = function(aSettings, aCanvas) {
 	
 	
 	app.draw = function() {
-		model.camera.setupContext();
+		// Original game entities remain visible and interactive over the optional 3D backdrop.
+		var immersive = window.ZeroClient?.draw(model,canvas) === true;
+		model.camera.setupContext(immersive);
 		
 		// Draw waterParticles
 		for(i in model.waterParticles) {
@@ -222,10 +241,21 @@ var App = function(aSettings, aCanvas) {
 	};
 
 	var connectSocket = function() {
-		webSocket = new WebSocket(model.settings.socketServer);
-		webSocket.onopen = app.onSocketOpen;
-		webSocket.onclose = app.onSocketClose;
-		webSocket.onmessage = app.onSocketMessage;
+		var socket = new WebSocket(model.settings.socketServer);
+		webSocket = socket;
+		var timer = setTimeout(function() {
+			if (socket.readyState < WebSocket.CLOSING && !webSocketService.hasConnection) socket.close();
+		}, 12000);
+		socket.onopen = app.onSocketOpen;
+		socket.onclose = function(e) {
+			clearTimeout(timer);
+			if (socket === webSocket) app.onSocketClose(e);
+		};
+		socket.onmessage = function(e) {
+			if (socket !== webSocket) return;
+			app.onSocketMessage(e);
+			if (webSocketService.hasConnection) clearTimeout(timer);
+		};
 		if (!webSocketService) {
 			webSocketService = new WebSocketService(model, webSocket, connectSocket);
 		} else {
@@ -325,7 +355,7 @@ var App = function(aSettings, aCanvas) {
 		}
 		// Don't handle keys if typing in input
 		var targetTag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
-		if (targetTag === 'input' || targetTag === 'textarea') {
+		if (targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select' || targetTag === 'button') {
 			return;
 		}
 		
@@ -457,6 +487,13 @@ var App = function(aSettings, aCanvas) {
 		if (model.camera) {
 			model.camera.updateBounds(canvas.width, canvas.height);
 		}
+	};
+
+	// Visual particles only: no entity, collision, score or simulation change.
+	app.setParticleBudget = function(count) {
+		count = Math.max(0, Math.min(150, Math.floor(count)));
+		while (model.waterParticles.length < count) model.waterParticles.push(new WaterParticle());
+		if (model.waterParticles.length > count) model.waterParticles.length = count;
 	};
 
 	// Expose model for external access
@@ -817,9 +854,7 @@ var App = function(aSettings, aCanvas) {
 		model.gems = parseInt(localStorage.getItem('tadpole_gems') || '0', 10);
 		
 		model.waterParticles = [];
-		for(var i = 0; i < 150; i++) {
-			model.waterParticles.push(new WaterParticle());
-		}
+		app.setParticleBudget(window.ZeroAdaptive ? window.ZeroAdaptive.profile().particles : 150);
 		
 		model.camera = new Camera(canvas, context, model.userTadpole.x, model.userTadpole.y);
 		

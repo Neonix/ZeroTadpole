@@ -70,6 +70,9 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 
 	this.welcomeHandler = function(data) {
 		webSocketService.hasConnection = true;
+		window.ZeroAdaptive?.clearSnapshots();
+		var status = document.getElementById('connection-status');
+		if (status) status.hidden = true;
 		reconnectAttempts = 0;
 		if (reconnectTimeoutId) {
 			clearTimeout(reconnectTimeoutId);
@@ -665,6 +668,7 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 	};
 
 	this.messageHandler = function(data) {
+		if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
 		var tadpole = model.tadpoles[data.id];
 		if (tadpole) {
 			tadpole.timeSinceLastServerUpdate = 0;
@@ -682,6 +686,7 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 	}
 
 	this.privateHandler = function(data) {
+		if (window.ZeroClient && !window.ZeroClient.chatEnabled()) return;
 		appendChatLine('MP de ' + (data.name || 'Joueur'), data.message, data.color, true);
 	}
 
@@ -1290,6 +1295,13 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 			fn(data);
 		}
 		
+		// Retain only the latest initial snapshots for the optional secondary interface.
+		if (data?.type === 'world_phase') window.ZeroAdaptive?.receiveWorldPhase(data);
+		window.ZeroAdaptive?.captureUI(data);
+		if (window.GameUI?.handleServerMessage) {
+			try { window.GameUI.handleServerMessage(data); }
+			catch (error) { console.warn('[ZeroTadpole] Optional UI message', error); }
+		}
 		// Forward to AdvancedSystems for new system types
 		if (window.AdvancedSystems && data && data.type) {
 			var advancedTypes = [
@@ -1552,6 +1564,8 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 
 	this.connectionClosed = function() {
 		webSocketService.hasConnection = false;
+		var status = document.getElementById('connection-status');
+		if (status) { status.hidden = false; status.textContent = window.ZeroClient?.t('reconnect') || 'Reconnexion au monde…'; }
 		// Support both old and new UI
 		$('#cant-connect').fadeIn(300);
 		if (window.showDisconnected) {
@@ -1572,8 +1586,8 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 
 	this.sendUpdate = function(tadpole) {
 		// Avoid throws when socket is closing / closed
-		if (!webSocket || webSocket.readyState !== WebSocket.OPEN) {
-			return;
+		if (!webSocket || webSocket.readyState !== WebSocket.OPEN || webSocket.bufferedAmount > 16384) {
+			return false;
 		}
 		var sendObj = {
 			type: 'update',
@@ -1591,6 +1605,7 @@ var WebSocketService = function(model, webSocket, reconnectFn) {
 		}
 
 		webSocket.send(JSON.stringify(sendObj));
+		return true;
 	}
 
 	this.sendMessage = function(msg) {

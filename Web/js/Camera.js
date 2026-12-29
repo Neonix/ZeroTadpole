@@ -13,14 +13,17 @@ var Camera = function(aCanvas, aContext, x, y) {
 	
 	var backgroundColor = Math.random()*360;
 	
-	this.setupContext = function() {
+	this.setupContext = function(immersive) {
 		var translateX = canvas.width / 2 - camera.x * camera.zoom;
 		var translateY = canvas.height / 2 - camera.y * camera.zoom;
 		
 		// Reset transform matrix
 		context.setTransform(1,0,0,1,0,0);
-		context.fillStyle = 'hsl('+backgroundColor+',50%,10%)';
-		context.fillRect(0,0,canvas.width, canvas.height);
+		if (immersive) context.clearRect(0,0,canvas.width,canvas.height);
+		else {
+			context.fillStyle = 'hsl('+backgroundColor+',50%,10%)';
+			context.fillRect(0,0,canvas.width,canvas.height);
+		}
 		
 		context.translate(translateX, translateY);
 		context.scale(camera.zoom, camera.zoom);
@@ -31,8 +34,13 @@ var Camera = function(aCanvas, aContext, x, y) {
 	};
 	
 	this.update = function(model) {
-		backgroundColor += 0.08;
-		backgroundColor = backgroundColor > 360 ? 0 : backgroundColor;
+		var phase = window.ZeroAdaptive?.worldPhase();
+		if (phase) {
+			var hueDelta = ((phase.hue - backgroundColor + 540) % 360) - 180;
+			backgroundColor = (backgroundColor + hueDelta * 0.015 + 360) % 360;
+		} else {
+			backgroundColor = (backgroundColor + 0.08) % 360;
+		}
 		
 		var targetZoom = (model.camera.maxZoom + (model.camera.minZoom - model.camera.maxZoom) * Math.min(model.userTadpole.momentum, model.userTadpole.maxMomentum) / model.userTadpole.maxMomentum);
 		var zoomDelta = targetZoom - model.camera.zoom;
