@@ -34,6 +34,7 @@ var App = function(aSettings, aCanvas) {
 	var bonusEl = document.getElementById('bonus-status');
 	
 	var padWasActive = false;
+	var journalDialog = document.getElementById('zt-journal');
 	app.update = function() {
 	  if (messageQuota < 5 && model.userTadpole.age % 50 == 0) { messageQuota++; }
 	  var now = Date.now();
@@ -53,7 +54,9 @@ var App = function(aSettings, aCanvas) {
 	  }
 
 		// Gamepad movement is optional and never overrides active keyboard/touch input.
-		var pad = (!keyNav.x && !keyNav.y && !window.inputState.isMoving && !window.inputState.useJoystick) ? window.ZeroClient?.gamepad() : null;
+		var journalOpen = journalDialog?.open === true;
+		if(journalOpen){keyNav.x=keyNav.y=0;mouse.clicking=false;window.inputState.isMoving=false;window.inputState.useJoystick=false;model.userTadpole.targetMomentum=0;}
+		var pad = (!journalOpen && !keyNav.x && !keyNav.y && !window.inputState.isMoving && !window.inputState.useJoystick) ? window.ZeroClient?.gamepad() : null;
 		if (pad && !window.inputState.isDead) {
 			model.userTadpole.targetMomentum = model.userTadpole.maxMomentum * pad.magnitude;
 			padWasActive = true;
@@ -62,7 +65,7 @@ var App = function(aSettings, aCanvas) {
 			padWasActive = false;
 		}
 		// Update usertadpole
-		if (!window.inputState.isDead) {
+		if (!window.inputState.isDead && !journalOpen) {
 			if(pad) {
 				model.userTadpole.userUpdate(model.tadpoles,model.userTadpole.x+pad.x,model.userTadpole.y+pad.y);
 			} else if(keyNav.x != 0 || keyNav.y != 0) {
@@ -138,6 +141,7 @@ var App = function(aSettings, aCanvas) {
 
 		updateCollectibles();
 		updateQuestUI();
+		window.ZeroClient?.observe(model.userTadpole,webSocketService.hasConnection&&!window.inputState.isDead);
 
 		// NPC Ovule interaction
 		var npc = model.tadpoles['npc-guide'];
