@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <title>ZeroTadpole - L'aventure des Têtards</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0a1628">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,14 +19,34 @@
         #loading-screen .loader-progress { animation: none; transition: width .15s ease; }
         #loading-screen.hidden { transition: opacity .15s, visibility .15s; }
         #boot-retry { margin-top: 1rem; }
-        #world-phase { position:fixed; top:calc(92px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%); z-index:80; max-width:90vw; text-align:center; padding:5px 12px; background:rgba(10,28,43,.86); color:#8ce6de; border:1px solid #315467; border-radius:18px; font:12px system-ui,sans-serif; pointer-events:none; }
+        #immersion-canvas { position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+        #immersion-canvas[hidden] { display:none; }
+        #zt-preferences { display:grid; gap:.7rem; margin-top:1rem; border-top:1px solid #49737c; padding-top:1rem; }
+        #zt-preferences label { display:flex; align-items:center; gap:.6rem; justify-content:space-between; font-size:14px; }
+        #zt-preferences select { max-width:55%; background:#17394c; color:#fff; padding:.55rem; border:1px solid #648991; border-radius:8px; }
+        #zt-preferences input[type=checkbox] { width:20px; height:20px; accent-color:#8ce6de; }
+        #zt-preferences p { color:#bdcfd7; font-size:12px; }
+        html[data-zt-large="true"] .panel { font-size:1.17rem; }
+        html[data-zt-large="true"] #zt-preferences label { font-size:17px; }
+        html[data-zt-large="true"] .hud-btn { min-width:44px; min-height:44px; }
+        html[data-zt-contrast="true"] .panel, html[data-zt-contrast="true"] #hud { background:#091921; color:white; }
+        html[data-zt-contrast="true"] .panel * { text-shadow:none; }
+        html[data-zt-motion="true"] #effects-overlay, html[data-zt-motion="true"] .loader-tadpole { animation:none!important; transition:none!important; }
+        html:not([data-zt-chat="true"]) #chat-container, html:not([data-zt-chat="true"]) #chat-toggle, html:not([data-zt-chat="true"]) #private-message-area { display:none!important; }
+        #world-phase { position:fixed; top:calc(158px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%); z-index:80; max-width:90vw; text-align:center; padding:5px 12px; background:rgba(10,28,43,.86); color:#8ce6de; border:1px solid #315467; border-radius:18px; font:12px system-ui,sans-serif; pointer-events:none; }
         #connection-status { position:fixed; top:calc(64px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%); z-index:100; padding:6px 12px; border-radius:20px; background:#142d43; color:#c5e5e5; font:13px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
         html[data-zt-quality="eco"] #hud, html[data-zt-quality="eco"] .panel, html[data-zt-quality="eco"] .adv-panel { backdrop-filter:none; -webkit-backdrop-filter:none; }
+        @media(max-width:768px){
+            #world-phase { top:calc(132px + env(safe-area-inset-top,0px)); max-width:70vw; }
+            #top-menu-bar { top:calc(170px + env(safe-area-inset-top,0px)) !important; flex-direction:column!important; flex-wrap:nowrap!important; right:8px!important; }
+            #minimap { top:calc(174px + env(safe-area-inset-top,0px)) !important; bottom:auto!important; right:auto!important; left:8px!important; width:72px!important; height:72px!important; }
+            #minimap-canvas { width:100%; height:100%; }
+        }
         @media(prefers-reduced-motion:reduce){ #loading-screen .tadpole-svg { animation:none; } }
     </style>
     <script>
     (function () {
-        const boot = window.ZeroBoot = { total: 19, loaded: 0, failed: false, finished: false };
+        const boot = window.ZeroBoot = { total: 20, loaded: 0, failed: false, finished: false };
         const text = () => document.querySelector('.loader-text');
         const bar = () => document.querySelector('.loader-progress');
         boot.progress = function (message, percent) {
@@ -43,7 +63,7 @@
         };
         boot.ready = function () {
             if (boot.failed || boot.finished) return;
-            boot.progress('Prêt à jouer', 100);
+            boot.progress(window.ZeroClient?.t('ready') || 'Prêt à jouer', 100);
             boot.finished = true;
             performance.mark('zt-local-ready');
             document.getElementById('loading-screen').classList.add('hidden');
@@ -69,9 +89,9 @@
         }, 12000);
     })();
     </script>
-    <link rel="stylesheet" data-zt-core href="/css/game.css?v=adaptive-1">
-    <link rel="stylesheet" data-zt-core href="/css/advanced-systems.css?v=adaptive-1">
-    <link rel="stylesheet" data-zt-core href="/css/wildrift-controls.css?v=adaptive-1">
+    <link rel="stylesheet" data-zt-core href="/css/game.css?v=adaptive-2">
+    <link rel="stylesheet" data-zt-core href="/css/advanced-systems.css?v=adaptive-2">
+    <link rel="stylesheet" data-zt-core href="/css/wildrift-controls.css?v=adaptive-2">
 </head>
 <body>
     <!-- Écran de chargement -->
@@ -100,12 +120,12 @@
                 <div class="loader-progress"></div>
             </div>
             <p class="loader-text" role="status" aria-live="polite">Chargement du jeu…</p>
-            <button id="boot-retry" class="btn-primary" hidden onclick="location.reload()">Réessayer</button>
+            <button id="boot-retry" class="btn-primary" data-zt-i18n="retry" hidden onclick="location.reload()">Réessayer</button>
             <noscript><p>JavaScript est nécessaire pour jouer.</p></noscript>
         </div>
     </div>
 
-    <div id="connection-status" role="status" aria-live="polite">Connexion au monde…</div>
+    <div id="connection-status" data-zt-i18n="connect" role="status" aria-live="polite">Connexion au monde…</div>
 
     <div id="world-phase" role="status" aria-live="polite" hidden></div>
 
@@ -226,25 +246,25 @@
         <!-- Panel de menu -->
         <div id="menu-panel" class="panel hidden" aria-hidden="true">
             <div class="panel-header">
-                <h2>Menu</h2>
-                <button class="panel-close" aria-label="Fermer">×</button>
+                <h2 data-zt-i18n="menu">Menu</h2>
+                <button class="panel-close" aria-label="Fermer" data-zt-label="close">×</button>
             </div>
             <div class="panel-content">
                 <button class="menu-item" id="menu-profile">
                     <span class="menu-icon">👤</span>
-                    <span>Mon Profil</span>
+                    <span data-zt-i18n="profile">Mon Profil</span>
                 </button>
                 <button class="menu-item" id="menu-quests">
                     <span class="menu-icon">🎯</span>
-                    <span>Quêtes</span>
+                    <span data-zt-i18n="quests">Quêtes</span>
                 </button>
                 <button class="menu-item" id="menu-players">
                     <span class="menu-icon">👥</span>
-                    <span>Joueurs en ligne</span>
+                    <span data-zt-i18n="players">Joueurs en ligne</span>
                 </button>
                 <button class="menu-item" id="menu-help">
                     <span class="menu-icon">❓</span>
-                    <span>Comment jouer</span>
+                    <span data-zt-i18n="help">Comment jouer</span>
                 </button>
                 <button class="menu-item" id="menu-sound">
                     <span class="menu-icon">🔊</span>
@@ -252,8 +272,23 @@
                 </button>
                 <button class="menu-item" id="menu-fullscreen">
                     <span class="menu-icon">⛶</span>
-                    <span>Plein écran</span>
+                    <span data-zt-i18n="fullscreen">Plein écran</span>
                 </button>
+                <section id="zt-preferences" aria-label="Experience">
+                    <h3 data-zt-i18n="settings">Expérience</h3>
+                    <label><span data-zt-i18n="language">Langue</span>
+                        <select name="lang"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option></select>
+                    </label>
+                    <label><span data-zt-i18n="graphics">Graphismes</span>
+                        <select name="graphics"><option value="auto" data-zt-i18n="auto">Automatique</option><option value="lite" data-zt-i18n="lite">Léger</option><option value="immersive" data-zt-i18n="immersive">Immersif</option></select>
+                    </label>
+                    <label><span data-zt-i18n="motion">Réduire les animations</span><input name="motion" type="checkbox"></label>
+                    <label><span data-zt-i18n="large">Agrandir l’interface</span><input name="large" type="checkbox"></label>
+                    <label><span data-zt-i18n="contrast">Contraste élevé</span><input name="contrast" type="checkbox"></label>
+                    <label><span data-zt-i18n="chat">Afficher le chat public et privé</span><input name="chat" type="checkbox"></label>
+                    <p data-zt-i18n="privacy">Chat masqué par défaut. Modération nécessaire avant lancement public.</p>
+                    <p data-zt-i18n="gamepad">Clavier, tactile et manette compatible.</p>
+                </section>
             </div>
         </div>
 
@@ -261,7 +296,7 @@
         <div id="profile-panel" class="panel hidden" aria-hidden="true">
             <div class="panel-header">
                 <h2>Mon Têtard</h2>
-                <button class="panel-close" aria-label="Fermer">×</button>
+                <button class="panel-close" aria-label="Fermer" data-zt-label="close">×</button>
             </div>
             <div class="panel-content">
                 <div class="profile-preview">
@@ -337,7 +372,7 @@
         <div id="help-panel" class="panel hidden" aria-hidden="true">
             <div class="panel-header">
                 <h2>Comment jouer</h2>
-                <button class="panel-close" aria-label="Fermer">×</button>
+                <button class="panel-close" aria-label="Fermer" data-zt-label="close">×</button>
             </div>
             <div class="panel-content help-content">
                 <div class="help-section">
@@ -415,7 +450,7 @@
         <div id="players-panel" class="panel hidden" aria-hidden="true">
             <div class="panel-header">
                 <h2>Joueurs en ligne</h2>
-                <button class="panel-close" aria-label="Fermer">×</button>
+                <button class="panel-close" aria-label="Fermer" data-zt-label="close">×</button>
             </div>
             <div class="panel-content">
                 <ul id="player-list" class="player-list"></ul>
@@ -450,7 +485,7 @@
 
         <!-- Panel d'introduction / NPC -->
         <div id="intro-panel" class="panel intro-panel hidden" aria-hidden="true">
-            <button class="panel-close" aria-label="Fermer">✕</button>
+            <button class="panel-close" aria-label="Fermer" data-zt-label="close">✕</button>
             <div class="npc-bubble">
                 <div class="npc-avatar">
                     <div class="ovule-shape"></div>
@@ -506,7 +541,7 @@
         <div id="quests-panel" class="panel quests-panel hidden" aria-hidden="true">
             <div class="panel-header">
                 <h2>🎯 Quêtes d'Ovule</h2>
-                <button class="panel-close" aria-label="Fermer">×</button>
+                <button class="panel-close" aria-label="Fermer" data-zt-label="close">×</button>
             </div>
             <div class="npc-bubble small">
                 <div class="npc-avatar small">
@@ -532,7 +567,7 @@
         <div id="rewards-panel" class="panel rewards-panel hidden" aria-hidden="true">
             <div class="panel-header">
                 <h2>🎁 Boutique d'Ovule</h2>
-                <button class="panel-close" aria-label="Fermer">×</button>
+                <button class="panel-close" aria-label="Fermer" data-zt-label="close">×</button>
             </div>
             <div class="npc-bubble small">
                 <div class="npc-avatar small">
@@ -645,24 +680,25 @@
     </div>
 
     <!-- Core scripts: parallel download, guaranteed execution order. -->
-    <script defer data-zt-core src="/js/AdaptiveRuntime.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/lib/parseUri.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/jquery.min.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Model.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Settings.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Keys.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/WebSocketService.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Camera.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Tadpole.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/TadpoleTail.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/TadpolePunch.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Message.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/WaterParticle.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Arrow.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/Cookie.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/GameSystems.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/AdvancedSystems.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/App.js?v=adaptive-1"></script>
-    <script defer data-zt-core src="/js/game.js?v=adaptive-1"></script>
+    <script defer data-zt-core src="/js/AdaptiveRuntime.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/GlobalClient.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/lib/parseUri.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/jquery.min.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Model.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Settings.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Keys.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/WebSocketService.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Camera.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Tadpole.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/TadpoleTail.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/TadpolePunch.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Message.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/WaterParticle.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Arrow.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/Cookie.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/GameSystems.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/AdvancedSystems.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/App.js?v=adaptive-2"></script>
+    <script defer data-zt-core src="/js/game.js?v=adaptive-2"></script>
 </body>
 </html>
