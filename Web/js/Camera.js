@@ -31,8 +31,13 @@ var Camera = function(aCanvas, aContext, x, y) {
 	};
 	
 	this.update = function(model) {
-		backgroundColor += 0.08;
-		backgroundColor = backgroundColor > 360 ? 0 : backgroundColor;
+		var phase = window.ZeroAdaptive?.worldPhase();
+		if (phase) {
+			var hueDelta = ((phase.hue - backgroundColor + 540) % 360) - 180;
+			backgroundColor = (backgroundColor + hueDelta * 0.015 + 360) % 360;
+		} else {
+			backgroundColor = (backgroundColor + 0.08) % 360;
+		}
 		
 		var targetZoom = (model.camera.maxZoom + (model.camera.minZoom - model.camera.maxZoom) * Math.min(model.userTadpole.momentum, model.userTadpole.maxMomentum) / model.userTadpole.maxMomentum);
 		var zoomDelta = targetZoom - model.camera.zoom;
